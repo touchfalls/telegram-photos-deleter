@@ -29,9 +29,13 @@ fi
 repo=$(gh repo view "$(git remote get-url origin)" --json nameWithOwner --jq .nameWithOwner)
 make test
 GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 GOFLAGS=-tags=timetzdata make build
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 GOFLAGS=-tags=timetzdata make build
+awk '{ sub(/\r$/, ""); printf "%s\r\n", $0 }' tg-photos-deleter.bat > binaries/tg-photos-deleter.bat
 
-archive="binaries/tg-photos-deleter-${version}-darwin-arm64.tar.gz"
-tar -czf "$archive" -C "$PWD/binaries" tg-photos-deleter -C "$PWD" README.md .env.example
+archive="binaries/tg-photos-deleter-${version}.tar.gz"
+tar -czf "$archive" -C "$PWD/binaries" \
+    tg-photos-deleter tg-photos-deleter.exe tg-photos-deleter.bat \
+    -C "$PWD" README.md .env.example
 
 if ! git show-ref --verify --quiet "$tag_ref"; then
     git tag -a "$version" -m "Release $version" "$commit"
