@@ -20,6 +20,9 @@ import (
 	"golang.org/x/term"
 )
 
+// main запускается первой при вызове go run . или собранного файла.
+// Она читает флаги, передаёт их в run и печатает ошибки в stderr.
+// Код выхода 2 означает ошибку аргументов, а 1 — ошибку во время работы.
 func main() {
 	apply := flag.Bool("delete", false, "удалить найденные аватарки")
 	useQR := flag.Bool("qr", false, "войти через QR-код")
@@ -35,6 +38,10 @@ func main() {
 	}
 }
 
+// run читает настройки Telegram из .env и запрашивает дату отсечения.
+// Она подготавливает локальное хранилище сессии, входит в Telegram и сверяет
+// номер аккаунта с TG_PHONE. После проверки она передаёт работу в cleanPhotos.
+// apply включает удаление, а useQR выбирает QR-вход при необходимости авторизации.
 func run(apply, useQR bool) error {
 	values, err := readEnv(".env")
 	if err != nil {
@@ -48,6 +55,8 @@ func run(apply, useQR bool) error {
 	if appHash == "" {
 		return errors.New("задайте TG_API_HASH в .env")
 	}
+	// После начального плюса разрешены только цифры. IndexFunc возвращает
+	// позицию первого символа, для которого проверка возвращает true.
 	phone := values["TG_PHONE"]
 	digits, hasPlus := strings.CutPrefix(phone, "+")
 	if !hasPlus || digits == "" || strings.IndexFunc(digits, func(r rune) bool {
@@ -69,6 +78,7 @@ func run(apply, useQR bool) error {
 	if err := os.MkdirAll(sessionDir, 0700); err != nil {
 		return fmt.Errorf("создать каталог для сессии: %w", err)
 	}
+	sessionPath := filepath.Join(sessionDir, "session.json")
 	// shortcut: the session file is shared by all runs, use per-account atomic storage if concurrent runs or account switching are needed.
 	options := telegram.Options{
 		SessionStorage: &session.FileStorage{Path: filepath.Join(sessionDir, "session.json")},
@@ -80,6 +90,8 @@ func run(apply, useQR bool) error {
 		options.UpdateHandler = dispatcher
 	}
 	client := telegram.NewClient(appID, appHash, options)
+	// gotd вызывает эту функцию после отправки одноразового кода. sent.Type
+	// подсказывает, пришёл ли он в служебный чат Telegram.
 	code := auth.CodeAuthenticatorFunc(func(_ context.Context, sent *tg.AuthSentCode) (string, error) {
 		prompt := "Новый код входа для этого запуска: "
 		if _, ok := sent.Type.(*tg.AuthSentCodeTypeApp); ok {
@@ -91,8 +103,10 @@ func run(apply, useQR bool) error {
 	// shortcut: gotd's phone flow submits phone_code only, use QR until email_verification is supported.
 	flow := auth.NewFlow(terminalAuth{auth.Constant(phone, "", code)}, auth.SendCodeOptions{})
 
+	// По Ctrl+C контекст отменяется. Клиент передаёт отмену текущим запросам.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	// client.Run держит соединение с Telegram открытым на время этой функции.
 	return client.Run(ctx, func(ctx context.Context) error {
 		if useQR {
 			if err := signInWithQR(ctx, client, loggedIn); err != nil {
@@ -116,18 +130,26 @@ func run(apply, useQR bool) error {
 			name = "@" + self.Username
 		}
 		fmt.Printf("Аккаунт %s (ID %d)\n", name, self.ID)
+		fmt.Fprintf(os.Stderr, "Файл сессии Telegram: %s\n", sessionPath)
 		return cleanPhotos(ctx, client.API(), os.Stdout, cutoff, apply)
 	})
 }
 
+// terminalAuth встраивает auth.UserAuthenticator из gotd. Методы входа
+// берутся у встроенного объекта, а Password читает пароль из терминала.
 type terminalAuth struct {
 	auth.UserAuthenticator
 }
 
+// Password читает пароль двухэтапной проверки после запроса от Telegram.
+// И обычный вход, и вход по QR используют здесь один скрытый ввод.
 func (terminalAuth) Password(context.Context) (string, error) {
 	return readSecret("Пароль двухэтапной проверки: ")
 }
 
+// readSecret выводит подсказку в stderr и читает введённую строку в терминале.
+// term.ReadPassword скрывает символы при наборе. Этой функцией читаются
+// одноразовые коды входа и пароли двухэтапной проверки.
 func readSecret(prompt string) (string, error) {
 	fd := int(os.Stdin.Fd())
 	if !term.IsTerminal(fd) {

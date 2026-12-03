@@ -12,44 +12,94 @@ import (
 
 	"github.com/gotd/td/telegram/query/photos"
 	"github.com/gotd/td/tg"
+	"golang.org/x/sync/errgroup"
 )
 
+// photoBatchSize задаёт размер страницы чтения и пакета удаления.
 const photoBatchSize = 50
 
+// photoSnapshot хранит найденные аватарки и ID двух особых фотографий.
+// Эти ID помогают показать тип аватарки и выбрать способ её удаления.
 type photoSnapshot struct {
 	candidates []*tg.Photo
 	currentID  int64
 	fallbackID int64
 }
 
-func readPhotos(ctx context.Context, api *tg.Client, cutoff time.Time) (photoSnapshot, error) {
+// readPhotos собирает метаданные аватарок аккаунта из истории и профиля.
+// Она оставляет аватарки, загруженные строго раньше cutoff, и сортирует их
+// по дате загрузки. parallel разрешает читать историю и профиль одновременно.
+// Через ctx оба чтения получают сигнал отмены.
+func readPhotos(ctx context.Context, api *tg.Client, cutoff time.Time, parallel bool) (photoSnapshot, error) {
+
 	self := &tg.InputUserSelf{}
 	byID := make(map[int64]*tg.Photo)
+	// add сохраняет только объекты с метаданными реальной фотографии.
+	// Ключ карты — ID, поэтому повторное появление одного фото обновляет запись.
 	add := func(raw tg.PhotoClass) {
 		if photo, ok := raw.(*tg.Photo); ok {
 			byID[photo.ID] = photo
 		}
 	}
 
-	iter := photos.NewQueryBuilder(api).GetUserPhotos(self).BatchSize(photoBatchSize).Iter()
-	for iter.Next(ctx) {
-		add(iter.Value().Photo)
+	var profile *tg.UsersUserFull
+	// loadProfile получает текущую и публичную аватарки в одном ответе.
+	// Результат сохраняется в profile, чтобы объединить его с историей позже.
+	loadProfile := func(ctx context.Context) error {
+		result, err := api.UsersGetFullUser(ctx, self)
+		if err != nil {
+			return fmt.Errorf("Не удалось получить профиль: %w", err)
+		}
+		profile = result
+		return nil
 	}
-	if err := iter.Err(); err != nil {
-		return photoSnapshot{}, fmt.Errorf("прочитать историю аватарок: %w", err)
+
+	// loadHistory перебирает страницы истории и складывает аватарки в byID.
+	// После цикла iter.Err отличает конец списка от ошибки чтения страницы.
+	loadHistory := func(ctx context.Context) error {
+		iter := photos.NewQueryBuilder(api).GetUserPhotos(self).BatchSize(photoBatchSize).Iter()
+
+		for iter.Next(ctx) {
+			add(iter.Value().Photo)
+		}
+
+		if err := iter.Err(); err != nil {
+			return fmt.Errorf("прочитать историю аватарок: %w", err)
+		}
+		return nil
 	}
-	profile, err := api.UsersGetFullUser(ctx, self)
-	if err != nil {
-		return photoSnapshot{}, fmt.Errorf("прочитать текущую и публичную аватарки: %w", err)
+	if parallel {
+		// Это две независимые задачи. Одна пишет в byID, другая в profile.
+		// При ошибке errgroup отменяет readCtx. Wait ждёт завершения обеих
+		// горутин, после чего их результаты можно читать.
+		group, readCtx := errgroup.WithContext(ctx)
+		group.Go(func() error { return loadHistory(readCtx) })
+		group.Go(func() error { return loadProfile(readCtx) })
+		if err := group.Wait(); err != nil {
+			return photoSnapshot{}, err
+		}
+	} else {
+		// Для удаления запрашиваем профиль после всей истории, чтобы получить
+		// ID текущей и публичной аватарок ближе к моменту удаления.
+		if err := loadHistory(ctx); err != nil {
+			return photoSnapshot{}, err
+		}
+		if err := loadProfile(ctx); err != nil {
+			return photoSnapshot{}, err
+		}
 	}
+
 	current, fallback := profile.FullUser.ProfilePhoto, profile.FullUser.FallbackPhoto
 	add(current)
 	add(fallback)
 
+	// cutoff.Unix переводит введённое время в секунды с 1 января 1970 года,
+	// тот же формат, что у даты Telegram. Оставляем записи с ID и датой до cutoff.
 	maps.DeleteFunc(byID, func(id int64, photo *tg.Photo) bool {
 		return id == 0 || photo.Date <= 0 || int64(photo.Date) >= cutoff.Unix()
 	})
 	return photoSnapshot{
+		// Для аватарок с одинаковой датой порядок определяется по ID.
 		candidates: slices.SortedFunc(maps.Values(byID), func(a, b *tg.Photo) int {
 			return cmp.Or(cmp.Compare(a.Date, b.Date), cmp.Compare(a.ID, b.ID))
 		}),
@@ -58,6 +108,8 @@ func readPhotos(ctx context.Context, api *tg.Client, cutoff time.Time) (photoSna
 	}, nil
 }
 
+// photoID возвращает идентификатор аватарки. Значение 0 обозначает отсутствие
+// фотографии в поле профиля.
 func photoID(photo tg.PhotoClass) int64 {
 	if photo == nil {
 		return 0
@@ -65,8 +117,12 @@ func photoID(photo tg.PhotoClass) int64 {
 	return photo.GetID()
 }
 
+// cleanPhotos читает список аватарок до cutoff и печатает его в out.
+// При apply=false чтение идёт параллельно, а работа заканчивается просмотром.
+// При apply=true функция удаляет найденные аватарки и перечитывает профиль
+// и историю, чтобы проверить, остались ли записи до выбранного момента.
 func cleanPhotos(ctx context.Context, api *tg.Client, out io.Writer, cutoff time.Time, apply bool) error {
-	before, err := readPhotos(ctx, api, cutoff)
+	before, err := readPhotos(ctx, api, cutoff, !apply)
 	if err != nil {
 		return err
 	}
@@ -94,7 +150,7 @@ func cleanPhotos(ctx context.Context, api *tg.Client, out io.Writer, cutoff time
 	if err := deletePhotos(ctx, api, out, before); err != nil {
 		return err
 	}
-	after, err := readPhotos(ctx, api, cutoff)
+	after, err := readPhotos(ctx, api, cutoff, !apply)
 	if err != nil {
 		return fmt.Errorf("проверить результат удаления: %w", err)
 	}
@@ -109,6 +165,11 @@ func cleanPhotos(ctx context.Context, api *tg.Client, out io.Writer, cutoff time
 	return nil
 }
 
+// deletePhotos удаляет аватарки из снимка before, а подтверждения пишет в out.
+// Фотографии из истории отправляются пакетами. Текущая и публичная аватарки
+// очищаются отдельными запросами после проверки их ID.
+// Ошибка останавливает дальнейшие запросы. Часть предыдущих удалений
+// к этому моменту уже могла пройти.
 func deletePhotos(ctx context.Context, api *tg.Client, out io.Writer, before photoSnapshot) error {
 	var history []*tg.Photo
 	for _, photo := range before.candidates {
@@ -117,6 +178,8 @@ func deletePhotos(ctx context.Context, api *tg.Client, out io.Writer, before pho
 		}
 	}
 	for batch := range slices.Chunk(history, photoBatchSize) {
+		// AsInput добавляет к ID данные, которые Telegram требует для запроса
+		// удаления фотографии.
 		input := make([]tg.InputPhotoClass, 0, len(batch))
 		for _, photo := range batch {
 			input = append(input, photo.AsInput())
@@ -125,6 +188,7 @@ func deletePhotos(ctx context.Context, api *tg.Client, out io.Writer, before pho
 		if err != nil {
 			return fmt.Errorf("удалить аватарки из истории: %w", err)
 		}
+		// Успешный ответ может подтвердить только часть запрошенных ID.
 		var missing []int64
 		for _, photo := range batch {
 			if !slices.Contains(confirmed, photo.ID) {
@@ -147,6 +211,7 @@ func deletePhotos(ctx context.Context, api *tg.Client, out io.Writer, before pho
 		{before.fallbackID, true, "публичная"},
 		{before.currentID, false, "текущая"},
 	} {
+		// Можно очищать только те позиции профиля, которые вошли в список.
 		if !slices.ContainsFunc(before.candidates, func(photo *tg.Photo) bool { return photo.ID == active.id }) {
 			continue
 		}

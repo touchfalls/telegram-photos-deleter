@@ -23,7 +23,9 @@ chmod 600 .env
 go run .
 ```
 
-При каждом запуске введите дату по Самаре. Формат `28.02.2026 23:12` задаёт точное время, а `28.02.2026` означает 00:00 этого дня. Аватарки, загруженные в этот момент или позже, сохраняются.
+При каждом запуске скрипт сначала спрашивает часовой пояс. Нажмите Enter, чтобы выбрать `Europe/Samara`, или введите другой пояс, например `Europe/Moscow` или `UTC`.
+
+Затем введите дату отсечения в выбранном поясе. Формат `28.02.2026 23:12` задаёт точное время, а `28.02.2026` означает 00:00 этого дня. Аватарки, загруженные в этот момент или позже, сохраняются.
 
 При первом входе используйте свежий код для текущего запуска. Если скрипт укажет на служебный чат Telegram, откройте его в приложении под номером `TG_PHONE`. Код для входа на my.telegram.org действует только на сайте. Код и пароль двухэтапной проверки вводятся скрыто.
 
@@ -33,7 +35,7 @@ go run .
 
 ### Удаление
 
-После просмотра запустите команду ниже и введите ту же дату и время. Скрипт получит свежий список, выведет его и сразу запустит удаление. После этого он перечитает профиль и историю для проверки.
+После просмотра запустите команду ниже и введите тот же часовой пояс и ту же дату отсечения. Скрипт получит свежий список, выведет его и сразу запустит удаление. После этого он перечитает профиль и историю для проверки.
 
 ```sh
 go run . --delete
@@ -70,7 +72,9 @@ Fill in `TG_API_ID`, `TG_API_HASH`, and `TG_PHONE` in the `.env` file at the pro
 go run .
 ```
 
-Enter the cutoff in Samara time on each run. Enter `28.02.2026 23:12` to specify a time or `28.02.2026` to use midnight at the start of that date. Profile photos uploaded at or after the cutoff are kept.
+On each run, the tool first asks for a time zone. Press Enter to use `Europe/Samara` or enter another zone, such as `Europe/Moscow` or `UTC`.
+
+Then enter the cutoff in the selected time zone. Enter `28.02.2026 23:12` to specify a time or `28.02.2026` to use midnight at the start of that date. Profile photos uploaded at or after the cutoff are kept.
 
 On your first sign-in, use the verification code sent for that run. If prompted to check the Telegram service chat, open it in the app signed in as `TG_PHONE`. The my.telegram.org login code is only for the website. The terminal hides the code and two-step verification password as you type.
 
@@ -80,7 +84,7 @@ The default run displays the account, the number of matches, and their IDs. The 
 
 ### Delete
 
-After previewing, run the command below and enter the same cutoff. The tool fetches and displays a fresh list and immediately starts deletion. It then reads the profile and photo history again to verify the result.
+After previewing, run the command below and enter the same time zone and cutoff. The tool fetches and displays a fresh list and immediately starts deletion. It then reads the profile and photo history again to verify the result.
 
 ```sh
 go run . --delete

@@ -8,6 +8,9 @@ import (
 	"rsc.io/qr"
 )
 
+// TestWriteLoginQR создаёт вымышленный токен и сравнивает терминальный рисунок
+// с ожидаемой матрицей QR-кода. Тест проверяет размер белого поля и положение
+// каждой закрашенной клетки.
 func TestWriteLoginQR(t *testing.T) {
 	token := qrlogin.NewToken([]byte("test login token"), 0)
 	code, err := qr.Encode(token.URL(), qr.M)
