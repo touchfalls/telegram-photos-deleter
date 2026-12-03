@@ -6,6 +6,7 @@
 /session.json
 
 # Go build and test outputs
+/binaries/
 /tg-photos-deleter
 /tg-photos-deleter.exe
 /*.test

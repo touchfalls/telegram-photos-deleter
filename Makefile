@@ -2,7 +2,8 @@
 .DEFAULT_GOAL := build
 
 build:
-	go build -v .
+	mkdir -p binaries
+	go build -v -o binaries/ .
 
 test:
 	go test -v -race ./...
