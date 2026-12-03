@@ -22,7 +22,7 @@ func promptCutoff(in io.Reader, out io.Writer) (time.Time, error) {
 	var location *time.Location
 
 	for {
-		if _, err := fmt.Fprintln(out, "Часовой пояс [Europe/Samara]: "); err != nil {
+		if _, err := fmt.Fprint(out, "Часовой пояс [Europe/Samara]: "); err != nil {
 			return time.Time{}, err
 		}
 		if !input.Scan() {
