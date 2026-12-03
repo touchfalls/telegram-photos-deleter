@@ -6,9 +6,16 @@
 
 Консольная утилита на Go для удаления аватарок личного профиля Telegram. Она проверяет историю, текущую и отдельную публичную аватарки, включая видеоаватарки. Дату загрузки сообщает Telegram. Скрипт выбирает аватарки, загруженные строго раньше указанного момента.
 
-### Настройка
+### Готовые сборки
 
-Нужен Go 1.26 или новее. Возьмите `api_id` и `api_hash` в разделе **API development tools** на [my.telegram.org](https://my.telegram.org/apps).
+Скачайте архив `tg-photos-deleter-<версия>.tar.gz` со страницы [GitHub Releases](https://github.com/touchfalls/telegram-photos-deleter/releases) и распакуйте его. Скопируйте `.env.example` в `.env` рядом с бинарником и заполните настройки по инструкции ниже.
+
+- На macOS с Apple Silicon запустите `./tg-photos-deleter` из распакованной папки.
+- На Windows x64 запустите `tg-photos-deleter.bat`. Он откроет соседний `tg-photos-deleter.exe` и передаст ему аргументы командной строки, например `--qr` для входа по QR-коду или `--delete` для удаления после предварительного просмотра.
+
+### Настройка и запуск из исходников
+
+Для запуска из исходников нужен Go 1.26 или новее. Возьмите `api_id` и `api_hash` в разделе **API development tools** на [my.telegram.org](https://my.telegram.org/apps).
 
 ```sh
 cp -n .env.example .env
@@ -51,13 +58,24 @@ go vet ./...
 go build ./...
 ```
 
+### Сборка и выпуск
+
+`make build` сохраняет бинарник в `binaries/`. Для выпуска запустите `./release.sh <новая-версия>` с авторизованным `gh` из чистой ветки `main`, совпадающей с `origin/main`. Скрипт запускает `make test` с детектором гонок, собирает обе платформы, упаковывает бинарники, батник, README и `.env.example`, отправляет тег и публикует GitHub Release.
+
 ## English
 
 A Go command-line tool for deleting profile photos from your personal Telegram account. It checks the photo history, the current profile photo, and the separate public photo, including profile videos. Telegram supplies the upload timestamp. The tool selects profile photos uploaded strictly before the cutoff.
 
-### Setup
+### Download a binary
 
-Go 1.26 or newer is required. Get your `api_id` and `api_hash` under **API development tools** at [my.telegram.org](https://my.telegram.org/apps).
+Download and extract `tg-photos-deleter-<version>.tar.gz` from [GitHub Releases](https://github.com/touchfalls/telegram-photos-deleter/releases). Copy `.env.example` to `.env` next to the executable and fill in the settings below.
+
+- On macOS with Apple Silicon, run `./tg-photos-deleter` from the extracted folder.
+- On Windows x64, run `tg-photos-deleter.bat`. It starts the adjacent `tg-photos-deleter.exe` and passes through command-line arguments such as `--qr` for QR sign-in or `--delete` for deletion after previewing.
+
+### Setup and run from source
+
+Running from source requires Go 1.26 or newer. Get your `api_id` and `api_hash` under **API development tools** at [my.telegram.org](https://my.telegram.org/apps).
 
 ```sh
 cp -n .env.example .env
@@ -99,3 +117,7 @@ go test ./...
 go vet ./...
 go build ./...
 ```
+
+### Build and release
+
+`make build` writes the binary to `binaries/`. To publish a release, run `./release.sh <new-version>` with an authenticated `gh` from a clean `main` branch that matches `origin/main`. The script runs `make test` with the race detector, builds for both platforms, packages the binaries, batch launcher, README, and `.env.example`, pushes the tag, and publishes the GitHub release.
