@@ -1,1 +1,16 @@
+# Local Telegram credentials and session
 /.env
+/.env.*
+/.env~
+!/.env.example
+/session.json
+
+# Go build and test outputs
+/tg-photos-deleter
+/tg-photos-deleter.exe
+/*.test
+/*.test.exe
+/coverage.out
+
+# macOS
+.DS_Store
