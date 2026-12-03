@@ -69,6 +69,7 @@ func run(apply, useQR bool) error {
 	if err := os.MkdirAll(sessionDir, 0700); err != nil {
 		return fmt.Errorf("создать каталог для сессии: %w", err)
 	}
+	// shortcut: the session file is shared by all runs, use per-account atomic storage if concurrent runs or account switching are needed.
 	options := telegram.Options{
 		SessionStorage: &session.FileStorage{Path: filepath.Join(sessionDir, "session.json")},
 	}
@@ -87,6 +88,7 @@ func run(apply, useQR bool) error {
 		value, err := readSecret(prompt)
 		return strings.TrimSpace(value), err
 	})
+	// shortcut: gotd's phone flow submits phone_code only, use QR until email_verification is supported.
 	flow := auth.NewFlow(terminalAuth{auth.Constant(phone, "", code)}, auth.SendCodeOptions{})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)

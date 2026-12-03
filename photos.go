@@ -90,6 +90,7 @@ func cleanPhotos(ctx context.Context, api *tg.Client, out io.Writer, cutoff time
 		return nil
 	}
 
+	// shortcut: --delete applies this fresh list immediately, ask for confirmation here to prevent cutoff typos.
 	if err := deletePhotos(ctx, api, out, before); err != nil {
 		return err
 	}
@@ -157,7 +158,7 @@ func deletePhotos(ctx context.Context, api *tg.Client, out io.Writer, before pho
 		if active.fallback {
 			photo = profile.FullUser.FallbackPhoto
 		}
-		// Clearing a slot acts on its current photo, so check the ID again.
+		// shortcut: a profile change can land between the ID check and the slot clear, use a verified ID-targeted method if available.
 		if photoID(photo) != active.id {
 			return fmt.Errorf("аватарка (%s) изменилась во время запуска, повторите просмотр", active.name)
 		}

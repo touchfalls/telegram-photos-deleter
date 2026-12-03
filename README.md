@@ -1,45 +1,97 @@
-# Удаление аватарок Telegram
+# Telegram Profile Photo Cleaner
 
-Скрипт выбирает аватарки вашего личного профиля, загруженные строго раньше введённой даты и времени. Он проверяет историю, текущую и отдельную публичную аватарки, включая видеоаватарки. Аватарки, загруженные в момент отсечения или позже, сохраняются.
+[Русский](#русский) · [English](#english)
 
-## Запуск
+## Русский
+
+Консольная утилита на Go для удаления аватарок личного профиля Telegram. Она проверяет историю, текущую и отдельную публичную аватарки, включая видеоаватарки. Дату загрузки сообщает Telegram. Скрипт выбирает аватарки, загруженные строго раньше указанного момента.
+
+### Настройка
 
 Нужен Go 1.26 или новее. Возьмите `api_id` и `api_hash` в разделе **API development tools** на [my.telegram.org](https://my.telegram.org/apps).
 
-Сохраните параметры и номер аккаунта в файле `.env` в каталоге проекта. Формат файла:
-
-```dotenv
-TG_API_ID=123456
-TG_API_HASH=ваш_api_hash
-TG_PHONE=+79991234567
+```sh
+cp -n .env.example .env
+chmod 600 .env
 ```
 
-Скрипт читает `.env` при запуске. Файл исключён из Git. Ограничьте доступ к файлу и запустите просмотр:
+Заполните `TG_API_ID`, `TG_API_HASH` и `TG_PHONE` в файле `.env` в корне проекта. Номер указывайте в международном формате с плюсом. Git игнорирует `.env`. Храните этот файл и файл сессии как пароли.
+
+### Предварительный просмотр и вход
 
 ```sh
-chmod 600 .env
 go run .
 ```
 
-При каждом запуске введите дату отсечения по Самаре, например `28.02.2026 23:12`. Если ввести только `28.02.2026`, граница будет в `00:00` этого дня.
+При каждом запуске введите дату по Самаре. Формат `28.02.2026 23:12` задаёт точное время, а `28.02.2026` означает 00:00 этого дня. Аватарки, загруженные в этот момент или позже, сохраняются.
 
-При первом запуске Telegram запросит новый код для скрипта. Если в терминале указан служебный чат Telegram, откройте его в приложении, где вы уже вошли под номером `TG_PHONE`, и введите код из сообщения, полученного после запуска. Код для входа на my.telegram.org действует только на сайте. При вводе код скрыт. Если включена двухэтапная проверка, скрипт затем запросит её пароль.
+При первом входе используйте свежий код для текущего запуска. Если скрипт укажет на служебный чат Telegram, откройте его в приложении под номером `TG_PHONE`. Код для входа на my.telegram.org действует только на сайте. Код и пароль двухэтапной проверки вводятся скрыто.
 
-Скрипт покажет аккаунт, количество и список подходящих аватарок. Сессия сохранится в каталоге конфигурации пользователя. На macOS это `~/Library/Application Support/tg-photos-deleter/session.json`. Храните этот файл как пароль.
+Если код не приходит или Telegram требует подтверждение по электронной почте, нажмите `Ctrl+D` при пустом вводе и запустите `go run . --qr`. Отсканируйте QR-код в Telegram на телефоне через **Настройки → Устройства → Подключить устройство**.
 
-Если код входа не приходит, нажмите `Ctrl+D` при пустом вводе и запустите `go run . --qr`. В Telegram на телефоне с аккаунтом `TG_PHONE` откройте **Настройки → Устройства → Подключить устройство** и отсканируйте QR-код из терминала. Скрипт сохранит сессию для последующих запусков.
+Обычный запуск показывает аккаунт, количество и ID подходящих аватарок. Авторизованная сессия сохраняется в каталоге конфигурации пользователя. На macOS это `~/Library/Application Support/tg-photos-deleter/session.json`.
 
-Проверьте аккаунт и список. Для удаления запустите команду ниже и снова введите дату отсечения из предварительного просмотра. Скрипт получит свежий список и проверит результат.
+### Удаление
+
+После просмотра запустите команду ниже и введите ту же дату и время. Скрипт получит свежий список, выведет его и сразу запустит удаление. После этого он перечитает профиль и историю для проверки.
 
 ```sh
 go run . --delete
 ```
 
-Удаление необратимо. На время удаления воздержитесь от изменения аватарок в других клиентах Telegram. При частичном сбое повторите просмотр, чтобы увидеть оставшиеся аватарки.
+Удаление необратимо. Дождитесь завершения команды, прежде чем менять аватарки в других клиентах Telegram. Если выполнение прервалось, повторите просмотр, чтобы проверить, что осталось.
 
-## Проверки
+### Проверки
 
 ```sh
 go test ./...
+go vet ./...
+go build ./...
+```
+
+## English
+
+A Go command-line tool for deleting profile photos from your personal Telegram account. It checks the photo history, the current profile photo, and the separate public photo, including profile videos. Telegram supplies the upload timestamp. The tool selects profile photos uploaded strictly before the cutoff.
+
+### Setup
+
+Go 1.26 or newer is required. Get your `api_id` and `api_hash` under **API development tools** at [my.telegram.org](https://my.telegram.org/apps).
+
+```sh
+cp -n .env.example .env
+chmod 600 .env
+```
+
+Fill in `TG_API_ID`, `TG_API_HASH`, and `TG_PHONE` in the `.env` file at the project root. Use your international phone number with a leading plus sign. Git ignores `.env`. Treat this file and the session file like passwords.
+
+### Preview and sign in
+
+```sh
+go run .
+```
+
+Enter the cutoff in Samara time on each run. Enter `28.02.2026 23:12` to specify a time or `28.02.2026` to use midnight at the start of that date. Profile photos uploaded at or after the cutoff are kept.
+
+On your first sign-in, use the verification code sent for that run. If prompted to check the Telegram service chat, open it in the app signed in as `TG_PHONE`. The my.telegram.org login code is only for the website. The terminal hides the code and two-step verification password as you type.
+
+If the code does not arrive or Telegram requires email verification, press `Ctrl+D` on an empty input line and run `go run . --qr`. On your phone, open **Settings → Devices → Link Desktop Device** in Telegram and scan the QR code.
+
+The default run displays the account, the number of matches, and their IDs. The authorized session is saved in your user configuration directory. On macOS, the file is `~/Library/Application Support/tg-photos-deleter/session.json`.
+
+### Delete
+
+After previewing, run the command below and enter the same cutoff. The tool fetches and displays a fresh list and immediately starts deletion. It then reads the profile and photo history again to verify the result.
+
+```sh
+go run . --delete
+```
+
+Deletion is permanent. Wait for the command to finish before changing your profile photos in another Telegram client. If the run is interrupted, preview again to see what remains.
+
+### Checks
+
+```sh
+go test ./...
+go vet ./...
 go build ./...
 ```
