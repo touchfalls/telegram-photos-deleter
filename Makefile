@@ -3,7 +3,7 @@
 
 build:
 	mkdir -p binaries
-	go build -v -o binaries/ .
+	go build -v -o binaries/ ./cmd/tg-photos-deleter
 
 test:
 	go test -v -race ./...

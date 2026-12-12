@@ -7,7 +7,7 @@ if [[ $# -ne 1 || ! $1 =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]
 fi
 version=$1
 
-cd -- "$(dirname -- "$0")"
+cd -- "$(dirname -- "$0")/.."
 if [[ $(git branch --show-current) != main || -n $(git status --porcelain) ]]; then
     printf 'Для релиза нужна ветка main с чистым рабочим деревом.\n' >&2
     exit 1
@@ -30,7 +30,7 @@ repo=$(gh repo view "$(git remote get-url origin)" --json nameWithOwner --jq .na
 make test
 GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 GOFLAGS=-tags=timetzdata make build
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 GOFLAGS=-tags=timetzdata make build
-awk '{ sub(/\r$/, ""); printf "%s\r\n", $0 }' tg-photos-deleter.bat > binaries/tg-photos-deleter.bat
+awk '{ sub(/\r$/, ""); printf "%s\r\n", $0 }' scripts/tg-photos-deleter.bat > binaries/tg-photos-deleter.bat
 
 archive="binaries/tg-photos-deleter-${version}.tar.gz"
 tar -czf "$archive" -C "$PWD/binaries" \
